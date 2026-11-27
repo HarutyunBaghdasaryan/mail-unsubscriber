@@ -11,7 +11,7 @@ import json
 from collections import Counter
 
 from . import agent_view as av
-from . import store
+from . import journal, store
 from .selection import Filters, matches
 
 INSTRUCTIONS = (
@@ -33,7 +33,12 @@ def _account(account: str | None) -> tuple[str | None, dict | None, str | None]:
     p = store.app_dir() / "scans" / f"{name}.json"
     if not p.exists():
         return None, None, f'No scan yet for "{name}". Ask the user to run: unsub scan --account {name}'
-    return name, json.loads(p.read_text()), None
+    scan = json.loads(p.read_text())
+    done = journal.unsubscribed(name)  # the log is newer than the scan right after an unsubscribe run
+    for d in scan["decisions"]:
+        if d["sender"] in done:
+            d["unsubscribed_at"] = done[d["sender"]]
+    return name, scan, None
 
 
 def list_accounts() -> dict:

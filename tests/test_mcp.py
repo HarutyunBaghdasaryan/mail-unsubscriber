@@ -90,3 +90,11 @@ def test_unsubscribed_senders_hidden_from_can_drop(home):
     p.write_text(json.dumps(scan))
     assert mcp_server.show("gmail")["total"] == 0
     assert mcp_server.summary("gmail")["already_unsubscribed_senders"] == 1
+
+
+def test_journal_newer_than_scan_hides_done_senders(home):
+    from mail_unsubscriber import journal
+
+    journal.add("gmail", "deals@news.example.com", "unsubscribed", "list.esp.example.net", 200)
+    assert mcp_server.show("gmail")["total"] == 0
+    assert mcp_server.summary("gmail")["already_unsubscribed_senders"] == 1

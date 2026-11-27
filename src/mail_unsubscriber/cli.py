@@ -190,8 +190,11 @@ def cmd_show(args) -> int:
         return EXIT_USAGE
     f = Filters.from_args(args)
     groups = {g.strip().upper() for g in (args.group or "CAN_UNSUBSCRIBE").split(",")}
+    from . import journal
+
+    done = journal.unsubscribed(name)
     rows = [d for d in scan["decisions"] if d["group"] in groups and matches(d, f)
-            and not (d["group"] == "CAN_UNSUBSCRIBE" and d.get("unsubscribed_at"))]
+            and not (d["group"] == "CAN_UNSUBSCRIBE" and (d.get("unsubscribed_at") or d["sender"] in done))]
     rows.sort(key=lambda d: (-d["count"], d["sender"]))
     if args.json:
         from .agent_view import sender_row
