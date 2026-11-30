@@ -158,6 +158,8 @@ Privacy: [PRIVACY.md](PRIVACY.md) · Report a vulnerability: [SECURITY.md](SECUR
 
 ## Use with AI agents (Claude Desktop, Claude Code, any MCP client)
 
+**Simple guide:** [docs/ai-assistant.md](docs/ai-assistant.md) (what to ask, the 7 tools, safety, setup).
+
 Ask your assistant *"Which promotions can I drop?"* or *"Why is this sender unsure?"*.
 The built-in MCP server has 7 tools:
 
