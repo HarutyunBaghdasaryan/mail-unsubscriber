@@ -29,6 +29,7 @@ class Code(StrEnum):
     AUTH_HEADER_UNTRUSTED = "AUTH_HEADER_UNTRUSTED"
     DMARC_FAIL_SEEN = "DMARC_FAIL_SEEN"
     NOT_AUTHENTICATED = "NOT_AUTHENTICATED"
+    TOO_FEW_EMAILS = "TOO_FEW_EMAILS"  # authenticated, but fewer than 2 emails in the scan window
     NO_ONE_CLICK = "NO_ONE_CLICK"
     UNSUB_NOT_SIGNED = "UNSUB_NOT_SIGNED"
 

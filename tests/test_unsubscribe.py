@@ -144,3 +144,47 @@ def test_guard_posts_once_and_does_not_follow_redirect():
     assert status == 302 and len(seen) == 1
     assert seen[0].method == "POST" and seen[0].content == b"List-Unsubscribe=One-Click"
     assert "cookie" not in {k.lower() for k in seen[0].headers} and "referer" not in {k.lower() for k in seen[0].headers}
+
+
+# ---------- 14d: one plain next step per failure ----------
+
+def test_failure_hints():
+    assert "substack.com/settings" in unsubscribe.hint("x.substack.com", 302)
+    assert "redirect" in unsubscribe.hint("link.example.com", 302)
+    assert "refused" in unsubscribe.hint("www.example.com", 403)
+    assert "try again" in unsubscribe.hint("x.example.com", None, blocked=True)
+
+
+def test_cli_prints_hint_for_failed_sender():
+    lines = []
+    unsubscribe.run("gmail", SCAN, Filters(senders={"a@shop.example.com"}), ask=lambda p: "yes",
+                    confirm=lambda s: True, post=lambda url: 405, now=NOW, out=lines.append)
+    out = "\n".join(lines)
+    assert "HTTP 405 (refused: use the unsubscribe link in the email)" in out and "run the same command" in out
+    assert journal.unsubscribed("gmail") == {}
+
+
+# ---------- run_agent: same gates as the CLI, Touch ID replaces nothing ----------
+
+def agent(senders, confirmed=True, scan=SCAN):
+    posted = []
+    r = unsubscribe.run_agent("gmail", scan, senders, confirm=lambda s: confirmed,
+                              post=lambda url: posted.append(url) or 200, now=NOW)
+    return r, posted
+
+
+def test_run_agent_only_named_safe_senders():
+    r, posted = agent(["a@shop.example.com", "bank@alerts.example.com", "zzz@none.example"])
+    assert posted == ["https://u.example.net/x"] and r["unsubscribed"] == ["a@shop.example.com"]
+    assert r["skipped"][0]["sender"] == "bank@alerts.example.com" and r["not_in_scan"] == ["zzz@none.example"]
+
+
+def test_run_agent_no_touch_id_nothing_sent():
+    r, posted = agent(["a@shop.example.com"], confirmed=False)
+    assert posted == [] and r["unsubscribed"] == [] and journal.unsubscribed("gmail") == {}
+
+
+def test_run_agent_old_scan_and_limit():
+    old = {**SCAN, "scanned_at": (NOW - timedelta(hours=2)).isoformat()}
+    assert "older than 1 hour" in agent(["a@shop.example.com"], scan=old)[0]["error"]
+    assert "At most" in agent([f"s{i}@x.example" for i in range(101)])[0]["error"]

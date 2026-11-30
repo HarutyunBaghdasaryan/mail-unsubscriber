@@ -13,6 +13,7 @@ from .netguard import Blocked
 from .selection import Filters, select
 
 MAX_PER_RUN = 200
+MAX_PER_AGENT_RUN = 100
 MAX_SCAN_AGE = timedelta(hours=1)
 
 
@@ -67,24 +68,85 @@ def run(
         out("Not confirmed with Touch ID / password. Nothing was sent.")
         return 1
 
-    ok = failed = 0
+    results = send(account, chosen, post)
+    for r in results:
+        out(f"  ✓ {r['sender']} ({r['status']})" if r["ok"] else f"  x {r['sender']}: {r['error']} ({r['hint']})")
+    ok = sum(r["ok"] for r in results)
+    failed = len(results) - ok
+    out(f"\nDone: {ok} unsubscribed, {failed} failed.")
+    if failed:
+        out("Failed senders stay on the list: finish them as the hint says, or run the same command again later.")
+    return 0 if failed == 0 else 1
+
+
+def hint(host: str | None, status: int | None, blocked: bool = False) -> str:
+    """One plain next step for a failed unsubscribe (shown to people and agents)."""
+    if blocked:
+        return "no answer or blocked: try again later"
+    if host and (host == "substack.com" or host.endswith(".substack.com")):
+        return "Substack: turn it off at substack.com/settings"
+    if status is not None and 300 <= status < 400:
+        return "redirect: finish with the unsubscribe link in the email"
+    return "refused: use the unsubscribe link in the email"
+
+
+def send(account: str, chosen: list[dict], post: Callable[[str], int]) -> list[dict]:
+    """POST the one-click unsubscribe for each chosen sender and write the journal. No checks here:
+    callers only pass senders that already passed the gate, the fresh scan and the person's confirmation."""
+    results = []
     for d in chosen:
         host = urlsplit(d["unsub_url"]).hostname
         try:
             status = post(d["unsub_url"])
         except Blocked as e:
             journal.add(account, d["sender"], "failed", host, str(e))
-            out(f"  x {d['sender']}: blocked ({e})")
-            failed += 1
+            results.append({"sender": d["sender"], "ok": False, "status": None,
+                            "error": f"blocked ({e})", "hint": hint(host, None, blocked=True)})
             continue
         if 200 <= status < 300:
             journal.add(account, d["sender"], "unsubscribed", host, status)
-            out(f"  ✓ {d['sender']} ({status})")
-            ok += 1
+            results.append({"sender": d["sender"], "ok": True, "status": status})
         else:
             journal.add(account, d["sender"], "failed", host, status)
-            hint = " (redirect: finish manually)" if 300 <= status < 400 else ""
-            out(f"  x {d['sender']}: HTTP {status}{hint}")
-            failed += 1
-    out(f"\nDone: {ok} unsubscribed, {failed} failed.")
-    return 0 if failed == 0 else 1
+            results.append({"sender": d["sender"], "ok": False, "status": status,
+                            "error": f"HTTP {status}", "hint": hint(host, status)})
+    return results
+
+
+def run_agent(
+    account: str,
+    scan: dict,
+    senders: list[str],
+    *,
+    confirm: Callable[[list[str]], bool],
+    post: Callable[[str], int],
+    now: datetime | None = None,
+) -> dict:
+    """Agent route (MCP run_unsubscribe). The agent's client has already asked the person (approval card);
+    here the person must still pass Touch ID / password. Only exact senders, only CAN_UNSUBSCRIBE in a
+    fresh scan, at most MAX_PER_AGENT_RUN. Returns results; never raises for one sender's failure."""
+    now = now or datetime.now(timezone.utc)
+    wanted = {s.strip().lower() for s in senders if s and s.strip()}
+    if not wanted:
+        return {"error": "Give at least one sender address."}
+    if len(wanted) > MAX_PER_AGENT_RUN:
+        return {"error": f"At most {MAX_PER_AGENT_RUN} senders per run; split the list."}
+    if now - datetime.fromisoformat(scan["scanned_at"]) > MAX_SCAN_AGE:
+        return {"error": "Scan is older than 1 hour. Nothing was sent."}
+    candidates, skipped = select(scan["decisions"], Filters(senders=wanted),
+                                 journal.kept(account), set(journal.unsubscribed(account)))
+    known = {d["sender"] for d in candidates} | {d["sender"] for d, _ in skipped}
+    res = {
+        "account": account,
+        "skipped": [{"sender": d["sender"], "why": why} for d, why in skipped],
+        "not_in_scan": sorted(wanted - known),
+    }
+    if not candidates:
+        return {**res, "unsubscribed": [], "failed": [], "note": "Nothing to unsubscribe. Nothing was sent."}
+    if not confirm([d["sender"] for d in candidates]):
+        return {**res, "unsubscribed": [], "failed": [],
+                "note": "Not confirmed with Touch ID / password. Nothing was sent."}
+    results = send(account, candidates, post)
+    return {**res,
+            "unsubscribed": [r["sender"] for r in results if r["ok"]],
+            "failed": [{k: r[k] for k in ("sender", "error", "hint")} for r in results if not r["ok"]]}

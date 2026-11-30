@@ -13,6 +13,8 @@ You can expect an acknowledgement within 7 days.
 - Read-only mailbox permissions (Gmail `gmail.metadata`, Microsoft Graph `Mail.ReadBasic`).
 - The only network write is an RFC 8058 one-click unsubscribe request that you approved,
   sent through a guard (https only, public addresses only, no redirects).
+- Every unsubscribe, from the command line or from an AI agent (MCP `run_unsubscribe`), needs your
+  Touch ID / password on this Mac. There is no flag or setting to skip it.
 - No telemetry. Tokens stay in the operating system keychain.
 - No real email data in this repository; tests use synthetic headers only.
 

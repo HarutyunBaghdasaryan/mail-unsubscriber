@@ -220,32 +220,25 @@ def cmd_unsubscribe(args) -> int:
         _err("HUMAN_REQUIRED: unsubscribing must be confirmed by a person in a terminal.",
              "run the same command yourself in Terminal")
         return EXIT_HUMAN
-    from . import auth, journal, store, sync
+    from . import auth, fresh, store
     from .providers import ProviderError
-    from .selection import select
 
     accounts = store.load_accounts()
     name = _pick_account(accounts, args.account)
     if not name:
         return EXIT_USAGE
     acct = accounts[name]
-    stored = sync.load(name)
-    days = stored["days"] if stored else 30
-    print("Checking for new emails since the last scan...", file=sys.stderr)
-    scan, mode = _sync_and_build(name, acct, days, full=False)
-    if scan is None:
-        return mode
     filters = Filters.from_args(args)
-    cand, _ = select(scan["decisions"], filters, journal.kept(name), set(journal.unsubscribed(name)))
-    if cand:  # re-check the chosen senders' emails right now (moved to Spam? deleted?)
-        print(f"Re-checking {len(cand)} sender(s) on current data...", file=sys.stderr)
-        try:
-            msgs = sync.recheck(name, _provider(name, acct), [sync.from_dict(d) for d in sync.load(name)["messages"]],
-                                {d["sender"] for d in cand})
-        except (auth.SignInNeeded, ProviderError) as e:
-            _err(f"Could not re-check senders ({e}). Nothing was sent.")
-            return EXIT_ERROR
-        scan = sync.build_scan(name, acct, msgs, days)
+    print("Checking for new emails since the last scan...", file=sys.stderr)
+    try:
+        scan = fresh.fresh_scan(name, acct, _provider(name, acct), filters, progress=_progress,
+                                log=lambda m: print(f"\n{m}", file=sys.stderr))
+    except auth.SignInNeeded:
+        _err("\nSign-in expired. Nothing was sent.", f"unsub login --provider {acct['provider']} --account {name}")
+        return EXIT_SIGNIN
+    except ProviderError as e:
+        _err(f"\nCould not read new emails ({e}). Nothing was sent.", "try again in a few minutes")
+        return EXIT_ERROR
 
     def ask(prompt: str) -> str:
         import termios
