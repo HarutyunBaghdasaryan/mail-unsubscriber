@@ -68,6 +68,9 @@ def check(messages: list[MessageMeta]) -> GateResult:
         if m.auth.dmarc == "pass" and m.from_domain == from_domain and _dmarc_covers(m.auth.dmarc_header_from, m.from_domain):
             passes += 1
     if passes < MIN_DMARC_PASSES:
+        # every email passed, there are just too few of them in the scan window
+        if passes and passes == len(messages):
+            return _deny(Code.TOO_FEW_EMAILS)
         return _deny(Code.NOT_AUTHENTICATED)
 
     # G3: signed one-click on the newest message
@@ -118,6 +121,8 @@ EXPLAIN = {
     Code.AUTH_HEADER_UNTRUSTED: "The provider's authentication header looked duplicated or forged on an email.",
     Code.DMARC_FAIL_SEEN: "At least one email FAILED the sender check (DMARC).",
     Code.NOT_AUTHENTICATED: "Fewer than 2 emails show a passing sender check (DMARC) for this From domain.",
+    Code.TOO_FEW_EMAILS: "The sender check passed, but only 1 email is in the scan window (2 needed). "
+                         "Use the unsubscribe link in the email, or wait for the next one.",
     Code.NO_ONE_CLICK: "The newest email has no https one-click unsubscribe (RFC 8058).",
     Code.UNSUB_NOT_SIGNED: "The unsubscribe headers are not covered by the sender's own signature (DKIM).",
 }

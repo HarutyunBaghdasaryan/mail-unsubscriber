@@ -1,6 +1,6 @@
 # Privacy policy: mail-unsubscriber
 
-_Last updated: 26 November 2026_
+_Last updated: 30 November 2026_
 
 mail-unsubscriber is an open-source command-line tool that runs **entirely on your own computer**.
 There is no server, no account with us, and no telemetry.
@@ -32,6 +32,8 @@ We (the authors) receive **no data** of any kind. If you connect an AI assistant
 MCP server, the assistant you choose receives sender addresses, counts and check results from your
 last scan (never subjects, bodies, links or tokens); you can turn this off per account
 (`unsub agent off --account NAME`).
+The assistant can also ask the app to unsubscribe from senders you name; the app runs the same checks
+and sends nothing until you confirm with Touch ID / password on your Mac.
 
 ## Google API data
 

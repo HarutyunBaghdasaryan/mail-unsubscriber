@@ -38,7 +38,14 @@ def test_dmarc_fail_anywhere(mk):
 
 
 def test_needs_two_dmarc_passes(mk):
-    assert gate.check([mk(0)]).code == Code.NOT_AUTHENTICATED
+    r = gate.check([mk(0)])
+    assert not r.passed and r.code == Code.TOO_FEW_EMAILS  # authenticated, just one email: still denied
+
+
+def test_too_few_only_when_every_email_passed(mk):
+    # one pass among two emails is NOT 'too few': the other email had no sender check
+    assert gate.check([mk(0), mk(1, ar=[])]).code == Code.NOT_AUTHENTICATED
+    assert gate.check([mk(0, ar=[])]).code == Code.NOT_AUTHENTICATED
 
 
 def test_messages_without_auth_do_not_count(mk):

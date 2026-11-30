@@ -13,7 +13,7 @@ without ever touching spam, phishing or the mail that matters.
 > **Real result:** the author's first run unsubscribed from **66 marketing lists**, about
 > **950 promotional emails a month**, in one confirmed step. Bank, health and family senders untouched.
 
-> Status: **early release** (v0.1, macOS). Outlook works out of the box. Gmail needs a one-time, 5-minute setup during early access: [docs/gmail-setup.md](docs/gmail-setup.md). Feedback welcome.
+> Status: **early release** (v0.2, macOS). Outlook works out of the box. Gmail needs a one-time, 5-minute setup during early access: [docs/gmail-setup.md](docs/gmail-setup.md). Feedback welcome.
 
 ```text
 $ unsub scan --account gmail
@@ -76,6 +76,7 @@ unsubscribe. That is all the app needs, and nothing more.
 3. **Unsubscribes only when it is sure _and_ you confirm.** "Sure" means the sender passed the
    sender check (DMARC) and its one-click unsubscribe (RFC 8058) is signed by its own domain (DKIM).
    You see the full list, type `yes`, and confirm with **Touch ID**. Nothing else is ever sent.
+   Asking your AI assistant instead? Same checks, and it still needs your Touch ID.
 
 ## Why not just the "Unsubscribe" button in Gmail or Outlook?
 
@@ -85,7 +86,7 @@ Use it for one sender at a time. This tool adds:
 - **Gmail and Outlook** in one place.
 - **Cautious by design:** it proves the sender first, skips spam and phishing, explains every decision
   (`unsub explain SENDER`) and lets you protect whole domains.
-- **AI-assistant ready:** a read-only MCP server so Claude or other agents can tell you what's noisy.
+- **AI-assistant ready:** an MCP server so Claude or other agents can tell you what's noisy, and unsubscribe for you after you confirm with Touch ID.
 
 ## Install (macOS)
 
@@ -107,6 +108,8 @@ unsub explain someone@news.example.com --account gmail
 unsub unsubscribe --account gmail --category promotions
 ```
 
+`unsubscribe` reads new emails and re-checks the chosen senders by itself: no `scan` needed right before it.
+
 Outlook: no setup, just sign in. Gmail: one-time setup above.
 
 ## Choose what to unsubscribe from
@@ -123,6 +126,9 @@ Filters work with `show` (preview) and `unsubscribe`:
 
 Never want to see a sender again? `unsub keep news@example.com`.
 Prefer to decide one by one? `unsub unsubscribe --one-by-one`.
+
+A sender that failed shows one next step: Substack lists at substack.com/settings, others with the
+unsubscribe link in the email, or simply run the same command again later (failed senders stay on the list).
 
 ## Safety and privacy
 
@@ -148,15 +154,23 @@ Privacy: [PRIVACY.md](PRIVACY.md) · Report a vulnerability: [SECURITY.md](SECUR
 | `unsubscribe` | Unsubscribe from safe senders after your confirmation |
 | `keep SENDER` / `keep --domain bank.example` | Never offer this sender (or whole domain) again |
 | `agent on\|off` | Allow or block AI agent access for an account |
-| `mcp` | Read-only MCP server for AI agents |
+| `mcp` | MCP server for AI agents (read tools + Touch ID-confirmed unsubscribe) |
 
 ## Use with AI agents (Claude Desktop, Claude Code, any MCP client)
 
 Ask your assistant *"Which promotions can I drop?"* or *"Why is this sender unsure?"*.
-The built-in MCP server is **read-only**: it can list accounts, summarize, show senders and explain
-decisions from your last scan. It **cannot** scan, sign in or unsubscribe; it gives you the command
-to run yourself (you confirm with `yes` and Touch ID). Agents never see subjects, bodies, links or
-tokens, and sender text is validated so emails cannot smuggle instructions to the AI.
+The built-in MCP server has 5 tools:
+
+| Tool | What it does |
+|---|---|
+| `list_accounts`, `summary`, `show`, `explain` | Read your last scan. Change nothing |
+| `run_unsubscribe` | Unsubscribe from exact senders you asked for (max 100 per run, macOS) |
+
+`run_unsubscribe` reads new emails, re-checks each sender with the same safety checks as the
+command line, and sends nothing until **you** confirm with Touch ID / password on your Mac. An agent
+cannot confirm for you. Set your client to ask before every call (e.g. "ask every time"), so you
+also see the exact sender list. Agents never see subjects, bodies, links or tokens, and sender text
+is validated so emails cannot smuggle instructions to the AI.
 
 ```sh
 uv tool install "mail-unsubscriber[mcp] @ git+https://github.com/HarutyunBaghdasaryan/mail-unsubscriber"   # with the MCP extra
