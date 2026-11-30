@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "mail-unsubscriber"
-version = "0.2.0"
+version = "0.2.1"
 description = "Safely unsubscribe from marketing email in Gmail and Outlook. Headers only, local, read-only."
 readme = "README.md"
 license = "MIT"

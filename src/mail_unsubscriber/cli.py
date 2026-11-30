@@ -37,12 +37,12 @@ def _pick_account(accounts: dict, name: str | None) -> str | None:
     return None
 
 
-def cmd_login(args) -> int:
+def sign_in(name: str, provider: str, email_hint: str | None = None, timeout: int | None = None) -> str | None:
+    """Provider sign-in in the system browser; saves the account. Returns the mailbox address if known."""
     from . import auth, store
 
-    name = args.account or args.provider
-    if args.provider == "gmail":
-        auth.google_login(name)
+    if provider == "gmail":
+        auth.google_login(name, timeout=timeout)
         email = None
         try:
             from .providers.gmail import Gmail
@@ -51,9 +51,15 @@ def cmd_login(args) -> int:
         except Exception:
             pass
     else:
-        result = auth.ms_login(name, args.email)
+        result = auth.ms_login(name, email_hint, timeout=timeout)
         email = (result.get("id_token_claims") or {}).get("preferred_username")
-    store.save_account(name, args.provider, email)
+    store.save_account(name, provider, email)
+    return email
+
+
+def cmd_login(args) -> int:
+    name = args.account or args.provider
+    sign_in(name, args.provider, args.email)
     print(f'Signed in. Account "{name}" saved ({args.provider}, read-only, headers only).')
     return EXIT_OK
 
@@ -86,11 +92,13 @@ def _progress(n: int) -> None:
 
 def _sync_and_build(name: str, acct: dict, days: int, full: bool):
     """Incremental (or full) sync + classify. Returns (scan, mode) or (None, exit_code)."""
-    from . import auth, sync
+    from . import auth
     from .providers import ProviderError
 
+    from . import fresh
+
     try:
-        msgs, mode = sync.sync(name, acct, _provider(name, acct), days, full=full, progress=_progress)
+        scan, mode = fresh.scan(name, acct, _provider(name, acct), days, full=full, progress=_progress)
     except auth.SignInNeeded:
         _err("\nSign-in expired.", f"unsub login --provider {acct['provider']} --account {name}")
         return None, EXIT_SIGNIN
@@ -98,7 +106,7 @@ def _sync_and_build(name: str, acct: dict, days: int, full: bool):
         _err(f"\n{e} Nothing was saved.", "try again in a few minutes")
         return None, EXIT_ERROR
     print(file=sys.stderr)
-    return sync.build_scan(name, acct, msgs, days), mode
+    return scan, mode
 
 
 def cmd_scan(args) -> int:

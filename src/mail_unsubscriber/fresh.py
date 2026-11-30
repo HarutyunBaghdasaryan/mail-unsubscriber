@@ -8,10 +8,25 @@ from __future__ import annotations
 from . import journal, sync
 from .selection import Filters, select
 
+DEFAULT_DAYS = 30
 
-def fresh_scan(name: str, acct: dict, provider, filters: Filters, progress=None, log=None) -> dict:
+
+class NeedsFullScan(Exception):
+    """The next read would be a full scan (minutes): refused where a quick answer is required."""
+
+
+def scan(name: str, acct: dict, provider, days: int, full: bool = False, progress=None) -> tuple[dict, str]:
+    """`unsub scan` and the MCP scan tool: sync (incremental unless full/stale) + classify + save."""
+    msgs, mode = sync.sync(name, acct, provider, days, full=full, progress=progress)
+    return sync.build_scan(name, acct, msgs, days), mode
+
+
+def fresh_scan(name: str, acct: dict, provider, filters: Filters, progress=None, log=None,
+               allow_full: bool = True) -> dict:
     stored = sync.load(name)
-    days = stored["days"] if stored else 30
+    days = stored["days"] if stored else DEFAULT_DAYS
+    if not allow_full and sync.needs_full(name, days):
+        raise NeedsFullScan(name)
     msgs, _ = sync.sync(name, acct, provider, days, full=False, progress=progress)
     scan = sync.build_scan(name, acct, msgs, days)
     cand, _ = select(scan["decisions"], filters, journal.kept(name), set(journal.unsubscribed(name)))

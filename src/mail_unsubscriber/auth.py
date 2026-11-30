@@ -13,7 +13,7 @@ class SignInNeeded(Exception):
 
 # ---------- Google ----------
 
-def google_login(account: str):
+def google_login(account: str, timeout: int | None = None):
     from google_auth_oauthlib.flow import InstalledAppFlow
 
     cfg = {
@@ -29,6 +29,7 @@ def google_login(account: str):
     creds = flow.run_local_server(
         host="localhost", port=0, open_browser=True,
         authorization_prompt_message="Opening your browser to sign in with Google...",
+        timeout_seconds=timeout,
     )
     store.set_secret(account, creds.to_json())
     return creds
@@ -64,9 +65,10 @@ def _ms_app(account: str):
     return app, cache
 
 
-def ms_login(account: str, email: str | None = None) -> dict:
+def ms_login(account: str, email: str | None = None, timeout: int | None = None) -> dict:
     app, cache = _ms_app(account)
-    result = app.acquire_token_interactive(clients.MS_SCOPES, login_hint=email, prompt="select_account")
+    result = app.acquire_token_interactive(clients.MS_SCOPES, login_hint=email, prompt="select_account",
+                                           timeout=timeout)
     if "access_token" not in result:
         raise SignInNeeded(result.get("error_description", "sign-in failed"))
     store.set_secret(account, cache.serialize())

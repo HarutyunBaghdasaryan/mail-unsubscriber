@@ -154,16 +154,18 @@ Privacy: [PRIVACY.md](PRIVACY.md) · Report a vulnerability: [SECURITY.md](SECUR
 | `unsubscribe` | Unsubscribe from safe senders after your confirmation |
 | `keep SENDER` / `keep --domain bank.example` | Never offer this sender (or whole domain) again |
 | `agent on\|off` | Allow or block AI agent access for an account |
-| `mcp` | MCP server for AI agents (read tools + Touch ID-confirmed unsubscribe) |
+| `mcp` | MCP server for AI agents (read, scan, sign-in on request, Touch ID-confirmed unsubscribe) |
 
 ## Use with AI agents (Claude Desktop, Claude Code, any MCP client)
 
 Ask your assistant *"Which promotions can I drop?"* or *"Why is this sender unsure?"*.
-The built-in MCP server has 5 tools:
+The built-in MCP server has 7 tools:
 
 | Tool | What it does |
 |---|---|
 | `list_accounts`, `summary`, `show`, `explain` | Read your last scan. Change nothing |
+| `scan` | Read new email headers and regroup senders (one account or all). `full=true` rescans everything (may take minutes), `days` 1-90. Changes nothing in your mailbox |
+| `login` | Open the Gmail / Microsoft sign-in page in your browser, only when you ask. You sign in; the assistant never sees the token |
 | `run_unsubscribe` | Unsubscribe from exact senders you asked for (max 100 per run, macOS) |
 
 `run_unsubscribe` reads new emails, re-checks each sender with the same safety checks as the
@@ -182,6 +184,10 @@ Claude Desktop (`claude_desktop_config.json`):
 ```json
 { "mcpServers": { "mail-unsubscriber": { "command": "/path/to/mail-unsubscriber/.venv/bin/unsub", "args": ["mcp"] } } }
 ```
+
+Gmail sign-in from an assistant needs `MAIL_UNSUB_GOOGLE_CLIENT_ID` / `MAIL_UNSUB_GOOGLE_CLIENT_SECRET` in the MCP
+server's environment (Outlook needs nothing). Suggested client labels: `scan` and the read tools = read,
+`login` and `run_unsubscribe` = ask every time.
 
 Personal mailboxes are visible to agents by default; work mailboxes are not.
 Change it per account: `unsub agent on|off --account NAME`.
