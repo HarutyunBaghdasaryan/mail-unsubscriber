@@ -13,7 +13,7 @@ without ever touching spam, phishing or the mail that matters.
 > **Real result:** the author's first run unsubscribed from **66 marketing lists**, about
 > **950 promotional emails a month**, in one confirmed step. Bank, health and family senders untouched.
 
-> Status: **early release** (v0.1, macOS). Outlook works out of the box. Gmail needs a one-time, 5-minute setup during early access: [docs/gmail-setup.md](docs/gmail-setup.md). Feedback welcome.
+> Status: **early release** (v0.2, macOS). Outlook works out of the box. Gmail needs a one-time, 5-minute setup during early access: [docs/gmail-setup.md](docs/gmail-setup.md). Feedback welcome.
 
 ```text
 $ unsub scan --account gmail
@@ -76,6 +76,7 @@ unsubscribe. That is all the app needs, and nothing more.
 3. **Unsubscribes only when it is sure _and_ you confirm.** "Sure" means the sender passed the
    sender check (DMARC) and its one-click unsubscribe (RFC 8058) is signed by its own domain (DKIM).
    You see the full list, type `yes`, and confirm with **Touch ID**. Nothing else is ever sent.
+   Asking your AI assistant instead? Same checks, and it still needs your Touch ID.
 
 ## Why not just the "Unsubscribe" button in Gmail or Outlook?
 
