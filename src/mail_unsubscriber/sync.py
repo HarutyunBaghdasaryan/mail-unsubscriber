@@ -59,15 +59,21 @@ def save(account: str, data: dict) -> None:
     store._write_private(_path(account), json.dumps(data))
 
 
+def needs_full(account: str, days: int, now: datetime | None = None) -> bool:
+    """True when the next sync would read the whole window again (no data, other days, data > 7 days old)."""
+    now = now or datetime.now(timezone.utc)
+    data = load(account)
+    return (data is None or data.get("days") != days
+            or now - datetime.fromisoformat(data["synced_at"]) > FULL_AFTER)
+
+
 def sync(account: str, acct: dict, provider, days: int, full: bool = False, progress=None,
          now: datetime | None = None) -> tuple[list[MessageMeta], str]:
     """Return (messages in window, mode) where mode is 'full' or 'incremental'."""
     now = now or datetime.now(timezone.utc)
     since_window = now - timedelta(days=days)
     data = load(account)
-    stale = (data is None or data.get("days") != days
-             or now - datetime.fromisoformat(data["synced_at"]) > FULL_AFTER)
-    if full or stale:
+    if full or needs_full(account, days, now):
         old_ids: set[str] = set()
         known: dict[str, float] = {}
         if acct["provider"] == "gmail":

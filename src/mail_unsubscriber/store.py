@@ -17,9 +17,22 @@ def app_dir() -> Path:
 
 
 def _write_private(path: Path, data: str) -> None:
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as f:
-        f.write(data)
+    """Atomic 0600 write: a reader (or a second writer) never sees a half-written file."""
+    import tempfile
+
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w") as f:  # mkstemp creates the file 0600
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except FileNotFoundError:
+            pass
+        raise
     os.chmod(path, 0o600)
 
 
@@ -30,7 +43,7 @@ def load_accounts() -> dict:
 
 def save_account(name: str, provider: str, email: str | None) -> None:
     accts = load_accounts()
-    accts[name] = {"provider": provider, "email": email}
+    accts[name] = {**accts.get(name, {}), "provider": provider, "email": email}  # keep agent switch etc.
     _write_private(app_dir() / "accounts.json", json.dumps(accts, indent=1))
 
 
